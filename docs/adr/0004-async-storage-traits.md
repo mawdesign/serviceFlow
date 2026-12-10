@@ -6,6 +6,6 @@ The core reads and writes songs, sets and assets only through async repository t
 - A browser File System Access API implementation.
 - A browser OPFS implementation.
 
-Phase 2 adds remote storage and MCP. Those, and the browser storage, are inherently asynchronous. Starting with synchronous traits would mean breaking every caller later.
+Phase 3 adds remote storage and MCP. Those, and the browser storage, are inherently asynchronous. Starting with synchronous traits would mean breaking every caller later.
 
 Storage results come back into state as commands (see ADR-0001), so the UI never waits on storage.

@@ -28,7 +28,7 @@ It is the desktop and web-assembly client for the **Lyric Sanctuary** suite, des
 
 It is built natively in pure Rust, aiming for low latency, multi-screen projection, and instant web access without the footprint of legacy systems.
 
-The project is currently in **Phase 1: OpenSong parity**. The goal of this phase is to open an existing OpenSong data folder and present from it, with the same songs, sets and styles, before new features are added.
+The project is currently in **Phase 1: file compatibility and basic functionality**. The goal of this phase is to open an existing OpenSong data folder and run a real service from it, with the same songs, sets and styles. See [ROADMAP.md](ROADMAP.md) for the phases and [docs/target-app-parity.md](docs/target-app-parity.md) for progress.
 
 ## Key Features
 
@@ -140,7 +140,7 @@ While Phase 1 is being tested, please record what you find on GitHub rather than
 
 * [OpenSong](https://opensong.org/development/file-formats/) is the basis for the song, set and settings formats.
 * [lyricSanctuary](https://github.com/mawdesign/lyricSanctuary) is the related lyric store that serviceFlow is designed to work with.
-* [craft-libs](https://github.com/storytold/craft-libs) provides the window and UI foundations (see ADR-0006).
+* [craft-libs](https://github.com/storytold/craft-libs) provides the window and UI foundations (see ADR-0008).
 
 ## AI Usage
 

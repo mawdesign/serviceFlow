@@ -1,11 +1,57 @@
 # serviceFlow
 
-serviceFlow is a worship and media presentation application: operators build a running order of songs and slides for a service and project them live. Phase 1 reaches parity with OpenSong and works directly on OpenSong data folders.
+serviceFlow is a worship and media presentation application: operators build a running order of songs and slides for a service, then project and stream them live. It is a successor to OpenSong and works directly on OpenSong data folders.
+
+## Church service
+
+**Service**:
+A gathering of the congregation, such as a Sunday morning meeting. It normally uses one set, and a set may be used again at another service.
+_Avoid_: Meeting, event, set (for the gathering)
+
+**Worship team**:
+The people who lead the music in a service.
+_Also called_: Music team
+
+**Worship leader**:
+The member of the worship team who leads it and the congregation.
+
+**Preacher**:
+Whoever is speaking to the congregation, whatever their office: teacher, minister, elder or priest.
+_Avoid_: Speaker, pastor (as the role)
+
+**Pulpit**:
+The place at the front where whoever is speaking or leading stands. The slides may be controlled from there, and a live stream's camera may be focused on it. It is a place, not a screen.
+
+**Projection**:
+What the congregation in the room sees.
+_Avoid_: Screen (unless the physical screen is meant)
+
+**Streaming**:
+What people watching the service remotely see.
+
+## Bible
+
+**Bible version**:
+One published rendering of the Bible, such as the NIV.
+_Avoid_: Translation (it means a song's translation line here), Bible (when a particular version is meant)
+
+**Book**:
+One of the books of the Bible, such as John.
+
+**Chapter**:
+A numbered division of a book.
+
+**Bible verse**:
+A numbered division of a chapter. "Verse" alone is fine where the sentence is plainly about the Bible; otherwise it means a song's verse section.
+
+**Passage**:
+A continuous run of Bible text, such as John 3:16–21. It may run across chapters and, rarely, across books.
+_Avoid_: Reading (for the text itself), reference (that is the written address of a passage)
 
 ## Library
 
 **Data root**:
-The folder holding a congregation's material in OpenSong layout (`Songs/`, `Sets/`, `Backgrounds/`, `Settings/`). serviceFlow works on one data root at a time.
+The folder holding a congregation's material in OpenSong layout (`Songs/`, `Sets/`, `Backgrounds/`, `Settings/`, `Scriptures/`). serviceFlow works on one data root at a time.
 _Avoid_: Database, workspace, OpenSong folder
 
 **Library**:
@@ -100,11 +146,15 @@ A set item holding its own titled text slides that are not drawn from the librar
 **Image item**:
 A set item that shows one or more images.
 
+**External item**:
+A set item that links to a PowerPoint presentation or video file kept outside the set. OpenSong opens it in another program; serviceFlow shows it itself.
+_Avoid_: Attachment, media item (until other media exist)
+
 **Style item**:
 A set item that changes the style of the items after it, either by pushing a new style or by reverting to the previous one.
 
 **Placeholder**:
-A set item that serviceFlow keeps but cannot present: an unsupported type such as scripture or external. A song item whose song is missing stays a song item, flagged `missing` until the song is back; it is not turned into a placeholder.
+A set item that serviceFlow keeps but cannot present: a type it cannot show, such as an external item that launches a program. A song item whose song is missing stays a song item, flagged `missing` until the song is back; it is not turned into a placeholder.
 _Avoid_: Broken item, error item
 
 **Item notes**:
@@ -142,8 +192,19 @@ Shrinking a slide's text so the whole slide fits the screen. Translation lines s
 
 ## Live presentation
 
+**Presentation**:
+The period in which a set or song is being shown, from the operator starting it to ending it. Escape ends it.
+_Avoid_: Slideshow, presentation order (a different thing)
+
+**Set builder**:
+The operator's view for preparing sets and songs, outside a presentation.
+
+**Presentation helper**:
+The operator's view during a presentation, for choosing what is shown. Clicker and arrow keys act only while the presentation or the helper has focus.
+_Avoid_: Presenter view
+
 **Operator**:
-The person running the presentation during a service.
+The person running the presentation during a service, whoever they are: it may be the preacher with a clicker.
 _Avoid_: User (when the presentation role is meant), tech
 
 **Control window**:
@@ -173,8 +234,31 @@ An output state showing pure black.
 **Logo**:
 An output state showing the configured logo image.
 
+**White**:
+An output state showing pure white.
+
+**Freeze**:
+An output state that keeps showing what is there while the operator moves about the set.
+
+**Hide**:
+An output state in which the presentation steps out of the way, so that what is behind it on that screen shows.
+
+**Alert**:
+A short message shown over the slide, such as a call for a child's parent.
+
+**Stage display**:
+A view for the people on the platform or at the pulpit, not for the congregation.
+
 **Slide**:
 One screenful of content produced from a set item.
+
+## Remote control
+
+**Remote client**:
+Something other than the operator's windows that watches or controls a presentation over the network, such as a tablet at the pulpit or the streaming overlay.
+
+**Streaming overlay**:
+The remote client that draws lyrics over the camera picture for those watching the stream.
 
 ## Files
 

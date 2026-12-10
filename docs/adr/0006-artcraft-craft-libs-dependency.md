@@ -1,5 +1,7 @@
 # Build the UI on ArtCraft's craft-libs (egui), pinned by git revision
 
+Superseded by ADR-0008.
+
 The GUI is built with egui and ArtCraft's `craft-libs` crates from `storytold/craft-libs`. The main ones are `craft-ui`, `craft-window` (one egui viewport per window, used here for the control window plus the output window), `craft-text`, `craft-fonts`, `craft-atomic`, `craft-settings`, `craft-dialogs`, `craft-keymap` and `craft-i18n`.
 
 Reusing them keeps maintenance down within this project and benefits from ArtCraft's active development. DeckCraft, from the same suite, already shows a dual-screen presenter on this stack.
