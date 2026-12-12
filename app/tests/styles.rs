@@ -8,7 +8,7 @@ use std::sync::Arc;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use serviceflow::ControlWindow;
-use serviceflow_core::state::State;
+use serviceflow_core::state::{Problem, State};
 use serviceflow_runtime::Driver;
 use serviceflow_storage_memory::MemoryStorage;
 use serviceflow_testkit::opensong_data_root;
@@ -32,5 +32,8 @@ fn the_styles_are_imported_on_first_run_and_the_button_imports_again() {
     let again = seen.borrow().styles.clone();
     assert_eq!(*again, *first);
     assert!(!Arc::ptr_eq(&again, &first), "the button read the settings again");
-    assert!(seen.borrow().problems.is_empty());
+    // The sample styles name Calibri, which only Windows has: a substituted font is expected on
+    // other systems and is not a failure of the import.
+    let problems: Vec<_> = seen.borrow().problems.iter().filter(|p| !matches!(p, Problem::FontSubstituted { .. })).cloned().collect();
+    assert!(problems.is_empty(), "the import reported problems: {problems:?}");
 }

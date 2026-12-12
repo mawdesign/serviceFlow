@@ -121,6 +121,16 @@ serviceFlow is built from source. These steps cover Windows, macOS and Linux.
     ```
     Then open <http://127.0.0.1:8770>.
 
+### Download a test build
+
+To try serviceFlow on a Windows PC without installing Rust, use a build from GitHub Actions:
+
+1.  On GitHub, open **Actions**, then **Test builds**, and pick the latest run for the branch you want.
+2.  Download the artifact `serviceflow-windows` (or `serviceflow-macos`) at the bottom of the run page. You need to be signed in to GitHub.
+3.  Unzip it and run `serviceflow.exe`. No other install is needed.
+4.  Windows SmartScreen warns about unknown apps because the exe is unsigned: click **More info**, then **Run anyway**.
+5.  Point it at a **copy** of your OpenSong data folder, because serviceFlow saves changes in place.
+
 ### Development commands
 
 ```bash
