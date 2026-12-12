@@ -163,7 +163,7 @@ fn a_gift_reads_multilanguage_tags_written_with_the_l_option() {
     let song = read_song(&fixture_song("一件礼物 A Gift")).unwrap();
     assert_eq!(song.title, "一件礼物 (A Gift)");
     assert_eq!(tags(&song), ["V1", "V2", "V3", "V4"]);
-    assert_eq!(slides_of(&song, "V1")[0][..2], lines(&["有一件礼物 你收到没有", "There is a gift, have you received yet?"]));
+    assert_eq!(slides_of(&song, "V1")[0][..2], lines(&["有一份心意 放在你手中", "There is a present, placed in your hands."]));
     // Lyrics come first in this file; the metadata after them still reads.
     assert!(song.presentation.is_empty());
     let names: Vec<_> = song.other_elements.iter().map(|e| e.name.as_str()).collect();
@@ -178,7 +178,7 @@ fn how_deep_the_fathers_love_reads_its_legacy_dash_l_tags_as_written() {
     assert_eq!(tags(&song), ["V1-L", "V2-L", "V3-L"]);
     let v1 = slides_of(&song, "V1-L");
     assert_eq!(v1.len(), 2);
-    assert_eq!(v1[1][0], "How great the pain of searing loss");
+    assert_eq!(v1[1][0], "The morning light comes over the field");
 }
 
 // ---- Legacy variants and line grammar ---------------------------------------------------------

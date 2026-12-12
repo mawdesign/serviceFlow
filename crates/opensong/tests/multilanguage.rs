@@ -179,7 +179,7 @@ fn a_gift_has_the_chinese_line_as_primary() {
     let all = slides(&song, &both());
     assert_eq!(all.len(), 4);
     assert!(all.iter().all(|(m, l)| *m && l.len() == 8));
-    assert_eq!(all[0].1[..2], lines(&["有一件礼物 你收到没有", "There is a gift, have you received yet?"]));
+    assert_eq!(all[0].1[..2], lines(&["有一份心意 放在你手中", "There is a present, placed in your hands."]));
     assert!(song.warnings.is_empty(), "{:?}", song.warnings);
 }
 
@@ -189,7 +189,7 @@ fn how_deep_the_fathers_love_splits_cleanly_at_its_own_line_breaks() {
     let all = slides(&song, &both());
     assert_eq!(all.len(), 6);
     assert!(all.iter().all(|(m, l)| *m && l.len() == 8), "{all:#?}");
-    assert_eq!(all[1].1[..2], lines(&["How great the pain of searing loss", "离弃之痛是何其深，"]));
-    assert_eq!(all[5].1[7], "祂受鞭伤赎我罪债。");
+    assert_eq!(all[1].1[..2], lines(&["The morning light comes over the field", "晨光洒满整片田，"]));
+    assert_eq!(all[5].1[7], "那扇门永远敞开。");
     assert!(song.warnings.is_empty(), "{:?}", song.warnings);
 }

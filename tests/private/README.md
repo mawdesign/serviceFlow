@@ -7,3 +7,5 @@ Everything in this folder except this file is ignored by git, because this repos
 - Git does not back it up. Keep your own copy.
 
 Suggested layout: a data root in OpenSong layout (`opensong/Songs`, `opensong/Sets`, ...), with `media/` and `remote/` (OpenSong-Remote and its CSS) beside it.
+
+The real songs *How Deep the Father's Love* and *A Gift* are in `opensong/Songs/` here. The committed fixtures with the same file names are stand-ins with invented lyrics and the same structure, so CI still runs.

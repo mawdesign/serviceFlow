@@ -30,5 +30,7 @@ rustc-ice-*.txt
 /dist
 
 # Confidential or copyrighted test material: never published (see Tests/private/README.md)
+/tests/private/*
+!/tests/private/README.md
 /Tests/private/*
 !/Tests/private/README.md

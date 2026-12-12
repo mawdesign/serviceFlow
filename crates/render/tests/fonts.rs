@@ -111,7 +111,7 @@ fn rendering_with_a_missing_font_reports_the_substitution() {
 #[test]
 fn chinese_text_renders_in_a_latin_style_without_missing_glyph_boxes() {
     let renderer = Renderer::new();
-    let frame = renderer.layout(&slide(&["有一件礼物 你收到没有", "There is a gift"]), &style_with("Calibri"), HD);
+    let frame = renderer.layout(&slide(&["有一份心意 放在你手中", "There is a present"]), &style_with("Calibri"), HD);
     assert_eq!(notdef_count(&frame), 0);
     let families: Vec<String> = frame.boxes[0].lines[0].runs.iter().map(|r| renderer.fonts().family(r.font)).collect();
     assert!(families.contains(&"Noto Sans SC".to_string()), "{families:?}");

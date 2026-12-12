@@ -28,8 +28,8 @@ fn harness() -> (Harness<'static>, Window) {
     let window: Window = Rc::new(RefCell::new(ControlWindow::new(driver)));
     let inner = Rc::clone(&window);
     let mut harness = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).allow_missing_glyphs().build_ui(move |ui| inner.borrow_mut().ui(ui));
-    harness.run();
-    harness.run();
+    harness.run_steps(8);
+    harness.run_steps(8);
     (harness, window)
 }
 
@@ -37,8 +37,8 @@ fn add_and_select_style_item(harness: &mut Harness<'static>, window: &Window) ->
     let at = window.borrow().state().set.as_ref().unwrap().set.items.len();
     window.borrow_mut().driver().send(Command::EditSet(SetEdit::AddStyle { name: "Blue".into(), action: StyleAction::New, at: Some(at) }));
     window.borrow_mut().driver().send(Command::SelectItem(at));
-    harness.run();
-    harness.run();
+    harness.run_steps(8);
+    harness.run_steps(8);
     at
 }
 
@@ -48,14 +48,14 @@ fn font_field<'h>(harness: &'h Harness<'static>) -> egui_kittest::Node<'h> {
 
 fn type_font(harness: &mut Harness<'static>, text: &str) {
     font_field(harness).focus();
-    harness.run();
+    harness.run_steps(8);
     font_field(harness).type_text(text);
-    harness.run();
+    harness.run_steps(8);
 }
 
 fn click(harness: &mut Harness<'static>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();
-    harness.run();
+    harness.run_steps(8);
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn editing_a_style_items_style_is_a_set_edit_with_undo_and_a_live_preview() {
     type_font(&mut harness, "Zzyzx Sans");
     assert!(style(&window).body.text.font.ends_with("Zzyzx Sans"), "{}", style(&window).body.text.font);
     harness.get(by().role(Role::CheckBox).label("Italic")).click();
-    harness.run();
+    harness.run_steps(8);
     assert_eq!(style(&window).body.text.italic, !before.body.text.italic);
     assert!(window.borrow().state().set.as_ref().unwrap().modified, "a style edit is a set edit");
     // A font nobody has is flagged right where it is picked (#9).
@@ -90,10 +90,10 @@ fn editing_a_style_items_style_is_a_set_edit_with_undo_and_a_live_preview() {
 
     // The title tab edits the title box.
     harness.get_by_role_and_label(Role::Button, "Title").click();
-    harness.run();
+    harness.run_steps(8);
     let underline = style(&window).title.text.underline;
     harness.get(by().role(Role::CheckBox).label("Underline")).click();
-    harness.run();
+    harness.run_steps(8);
     assert_eq!(style(&window).title.text.underline, !underline);
     assert_eq!(style(&window).body.text.underline, before.body.text.underline);
 
@@ -114,16 +114,16 @@ fn saving_the_set_writes_the_item_style_in_opensong_units() {
     add_and_select_style_item(&mut harness, &window);
     click(&mut harness, "Edit item style");
     harness.get_by_role_and_label(Role::Button, "Background").click();
-    harness.run();
+    harness.run_steps(8);
     harness.get_by_label("Background colour");
     harness.get_by_role_and_label(Role::Button, "Body").click();
     harness.run_steps(8);
     harness.get(by().role(Role::CheckBox).label("Italic")).click();
-    harness.run();
+    harness.run_steps(8);
     // Both the set panel and the editor have a Save set button; the editor's is the second.
     window.borrow_mut().driver().send(Command::SaveSet);
-    harness.run();
-    harness.run();
+    harness.run_steps(8);
+    harness.run_steps(8);
     let bytes = serviceflow_testkit::block_on(window.borrow_mut().driver().storage().read_set(&SetId::new("Sunday Service"))).unwrap().bytes;
     let text = String::from_utf8(bytes).unwrap();
     assert!(text.contains(r#"italic="true""#), "{text}");
@@ -146,7 +146,7 @@ fn the_default_style_edit_is_serviceflows_own_and_has_its_own_undo() {
     .bytes;
 
     harness.get(by().role(Role::CheckBox).label("Italic")).click();
-    harness.run();
+    harness.run_steps(8);
     assert!(window.borrow().state().styles.default.body.text.italic);
     // The set is untouched: it is not a set edit.
     assert!(!window.borrow().state().set.as_ref().unwrap().modified);
@@ -176,8 +176,8 @@ fn the_default_style_edit_is_serviceflows_own_and_has_its_own_undo() {
 fn the_font_warning_links_to_the_editor() {
     let (mut harness, window) = harness();
     window.borrow_mut().driver().send(Command::FontSubstituted { requested: "Zzyzx Sans".into(), used: "Noto Sans".into() });
-    harness.run();
-    harness.run();
+    harness.run_steps(8);
+    harness.run_steps(8);
     assert!(harness.query_by_label("Style editor").is_none());
     click(&mut harness, "Change the font in the style editor");
     harness.get_by_label("Default style");

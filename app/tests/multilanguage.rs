@@ -63,7 +63,7 @@ fn the_language_buttons_switch_what_multilanguage_slides_show() {
 
     choose(&mut harness, "Translation only");
     harness.run();
-    assert_eq!(seen.borrow().output.live.as_ref().unwrap().slide.lines[0], "There is a gift, have you received yet?");
+    assert_eq!(seen.borrow().output.live.as_ref().unwrap().slide.lines[0], "There is a present, placed in your hands.");
 
     choose(&mut harness, "Both languages");
     harness.run();
