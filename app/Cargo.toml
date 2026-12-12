@@ -21,7 +21,8 @@ egui = { workspace = true }
 craft-window = { workspace = true }
 craft-ui = { workspace = true }
 craft-i18n = { workspace = true }
-craft-keymap = { workspace = true, features = ["ui"] }
+craft-host = { workspace = true }
+craft-keymap = { workspace = true, features = ["egui"] }
 serde_json = { workspace = true }
 serde = { workspace = true }
 
@@ -56,5 +57,5 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-egui_kittest = { workspace = true }
+egui_kittest = { workspace = true, features = ["eframe"] }
 serviceflow-testkit = { workspace = true }

@@ -8,6 +8,7 @@ pub mod data_root;
 pub mod editor;
 pub mod files;
 pub mod fonts;
+pub mod framework;
 pub mod i18n;
 pub mod key_bar;
 pub mod library;
@@ -23,8 +24,6 @@ pub mod thumbnails;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
-use craft_ui::docking::{DockArea, DockContent, DockStyle, Layout, Node};
-use craft_ui::layout::{SplitAxis, SplitSize};
 use serviceflow_core::command::{Command, ImportTrigger};
 use serviceflow_core::song::LanguageMode;
 use serviceflow_core::state::{OutputId, OutputMode, Problem, State};
@@ -49,12 +48,10 @@ pub struct ControlWindow<S> {
     monitors: Monitors,
     prefs: Prefs,
     save_prefs: Option<SavePrefs>,
-    /// Where the dockable panels are. UI-only state.
-    dock: Layout<Panel>,
     library: library::LibraryView,
     shortcuts: shortcuts::Shortcuts,
-    /// The Keyboard Shortcuts dialog, while it is open.
-    shortcuts_dialog: Option<craft_keymap::ui::DialogState>,
+    /// The Keyboard Shortcuts list is open.
+    shortcuts_dialog: bool,
     /// The slides panel shows the song editor instead of the slide grid. UI-only state.
     editing: bool,
     files: files::FileActions,
@@ -64,29 +61,12 @@ pub struct ControlWindow<S> {
     single_output: bool,
 }
 
-/// The control window's dockable panels.
+/// The control window's panels: Set and Library on the left, Slides in the centre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Panel {
     Library,
     Set,
     Slides,
-}
-
-fn default_dock() -> Layout<Panel> {
-    Layout {
-        root: Some(Node::Split {
-            axis: SplitAxis::Horizontal,
-            size: SplitSize::Ratio(0.28),
-            first: Box::new(Node::Split {
-                axis: SplitAxis::Vertical,
-                size: SplitSize::Ratio(0.5),
-                first: Box::new(Node::Tabs { panels: vec![Panel::Set], active: 0 }),
-                second: Box::new(Node::Tabs { panels: vec![Panel::Library], active: 0 }),
-            }),
-            second: Box::new(Node::Tabs { panels: vec![Panel::Slides], active: 0 }),
-        }),
-        floating: Vec::new(),
-    }
 }
 
 /// The panels' bodies, borrowing what one frame needs.
@@ -100,10 +80,11 @@ struct Panels<'a> {
     commands: &'a mut Vec<Command>,
 }
 
-impl DockContent<Panel> for Panels<'_> {
-    fn body(&mut self, ui: &mut egui::Ui, panel: &Panel) {
+impl Panels<'_> {
+    fn body(&mut self, ui: &mut egui::Ui, panel: Panel) {
         match panel {
             Panel::Library => {
+                ui.label(egui::RichText::new(tl!("Library")).strong());
                 ui.horizontal_wrapped(|ui| {
                     self.files.tidy_button(ui, self.state, self.commands);
                 });
@@ -116,12 +97,15 @@ impl DockContent<Panel> for Panels<'_> {
         }
     }
 
-    fn logical_label(&self, panel: &Panel) -> String {
-        match panel {
-            Panel::Library => tl!("Library").to_string(),
-            Panel::Set => tl!("Set").to_string(),
-            Panel::Slides => tl!("Slides").to_string(),
-        }
+    /// The three panels in fixed places: the 0.28 split of the former dock, Set above Library.
+    fn show(&mut self, ui: &mut egui::Ui) {
+        let width = ui.available_width() * 0.28;
+        egui::Panel::left("set and library").resizable(true).default_size(width).show(ui, |ui| {
+            let height = ui.available_height() * 0.5;
+            egui::Panel::top("set").resizable(true).default_size(height).show(ui, |ui| self.body(ui, Panel::Set));
+            egui::CentralPanel::default().show(ui, |ui| self.body(ui, Panel::Library));
+        });
+        egui::CentralPanel::default().show(ui, |ui| self.body(ui, Panel::Slides));
     }
 }
 
@@ -151,10 +135,9 @@ impl<S: Storage + 'static> ControlWindow<S> {
             monitors: Monitors::default(),
             prefs: Prefs::default(),
             save_prefs: None,
-            dock: default_dock(),
             library: library::LibraryView::default(),
             shortcuts: shortcuts::Shortcuts::new(Default::default()),
-            shortcuts_dialog: None,
+            shortcuts_dialog: false,
             editing: false,
             files: files::FileActions::default(),
             set_view: set_panel::SetView::default(),
@@ -224,12 +207,13 @@ impl<S: Storage + 'static> ControlWindow<S> {
             self.output_open = output::show_in_place(ui, &mut self.output_frame, &mut self.shortcuts, &mut self.driver);
             return;
         }
-        // While the shortcuts dialog is open it records the presses, so they run nothing.
-        let mut commands = if self.shortcuts_dialog.is_some() { Vec::new() } else { self.shortcuts.commands(ui.ctx()) };
+        let keys = self.shortcuts.commands(ui.ctx());
         let monitors = self.monitors.lock().map(|m| m.clone()).unwrap_or_default();
 
-        // Send keyboard commands first so this frame already draws their result.
-        let sent = !commands.is_empty();
+        // Run keyboard commands first so this frame already draws their result.
+        let sent = !keys.is_empty();
+        let mut commands = Vec::new();
+        self.run_live(keys, &mut commands);
         for command in commands.drain(..) {
             self.driver.send(command);
         }
@@ -245,7 +229,7 @@ impl<S: Storage + 'static> ControlWindow<S> {
                 self.output_controls(ui, &monitors, state.output_settings.monitor);
                 ui.separator();
                 if ui.button(tl!("Keyboard shortcuts…")).clicked() {
-                    self.shortcuts_dialog.get_or_insert_with(craft_keymap::ui::DialogState::new);
+                    self.shortcuts_dialog = true;
                 }
                 if ui.button(tl!("Edit default style")).clicked() {
                     self.style_editor.open(StyleTarget::Default, &mut commands);
@@ -281,8 +265,7 @@ impl<S: Storage + 'static> ControlWindow<S> {
                 self.style_editor.open(StyleTarget::Default, &mut commands);
             }
             fonts::status(ui);
-            let style = DockStyle::from_ui(ui);
-            let mut panels = Panels {
+            Panels {
                 state: &state,
                 thumbnails: &mut self.thumbnails,
                 library: &mut self.library,
@@ -290,21 +273,22 @@ impl<S: Storage + 'static> ControlWindow<S> {
                 files: &mut self.files,
                 set_view: &mut self.set_view,
                 commands: &mut commands,
-            };
-            let out = DockArea::new(ui.scope_id().with("dock")).show_content(ui, &self.dock, &style, &mut panels);
-            if !out.actions.is_empty() {
-                // A rejected action leaves the layout as it was.
-                let _ = self.dock.apply_all(out.actions, |_| Default::default());
             }
+            .show(ui);
         });
 
+        let mut keys = Vec::new();
         if self.output_open {
             let index = monitors::pick(self.prefs.output.monitor.as_ref(), state.output_settings.monitor, &monitors);
             let target = index.and_then(|i| monitors.get(i).map(|m| (i, m)));
-            self.output_open = output::show_window(ui.ctx(), target, &mut self.output_frame, &mut self.shortcuts, &state, &mut commands);
+            self.output_open = output::show_window(ui.ctx(), target, &mut self.output_frame, &mut self.shortcuts, &state, &mut keys);
         }
         self.shortcuts_dialog(ui.ctx());
         self.style_editor.ui(ui.ctx(), &state, &mut commands);
+        // Last in the control window: the Escape and arrows the framework runtime took for it.
+        keys.extend(self.shortcuts.window_commands(ui.ctx()));
+        let sent = sent || !keys.is_empty();
+        self.run_live(keys, &mut commands);
 
         // Rendering may have had to substitute a style's font; tell the engine so it is shown.
         commands.extend(fonts::substitution_commands());
@@ -318,17 +302,37 @@ impl<S: Storage + 'static> ControlWindow<S> {
         }
     }
 
+    /// Run the live keys: engine commands go to `commands`; F5 and Escape start and end the
+    /// presentation, which on this branch shows and closes the output (spike, ADR-0009).
+    fn run_live(&mut self, keys: Vec<shortcuts::Live>, commands: &mut Vec<Command>) {
+        for key in keys {
+            match key {
+                shortcuts::Live::Engine(command) => commands.push(command),
+                shortcuts::Live::StartPresentation => self.output_open = true,
+                shortcuts::Live::EndPresentation => self.output_open = false,
+            }
+        }
+    }
+
+    /// The Keyboard Shortcuts list. Spike: it lists the live shortcuts and their keys; rebinding
+    /// in a dialog waits for the full move to the framework (#35).
     fn shortcuts_dialog(&mut self, ctx: &egui::Context) {
-        let Some(state) = &mut self.shortcuts_dialog else { return };
-        let text = craft_keymap::ui::I18nText { i18n: &i18n::I18N, lang: i18n::lang() };
-        let outcome = craft_keymap::ui::ShortcutsDialog::new(self.shortcuts.keymap_mut(), &text).show(ctx, state);
-        let open = state.is_open();
-        if matches!(outcome, Some(craft_keymap::ui::Outcome::Ok | craft_keymap::ui::Outcome::Changed)) {
-            self.remember_shortcuts();
+        if !self.shortcuts_dialog {
+            return;
         }
-        if !open {
-            self.shortcuts_dialog = None;
-        }
+        let mut open = true;
+        let keymap = self.shortcuts.keymap();
+        egui::Window::new(tl!("Keyboard shortcuts")).open(&mut open).show(ctx, |ui| {
+            egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
+                for def in keymap.catalog() {
+                    ui.label(&def.label);
+                    let keys: Vec<String> = keymap.bindings(&def.command).iter().map(|b| b.to_string()).collect();
+                    ui.label(keys.join(", "));
+                    ui.end_row();
+                }
+            });
+        });
+        self.shortcuts_dialog = open;
     }
 
     /// Store the operator's shortcut changes with the other preferences.
@@ -639,11 +643,19 @@ impl<S: Storage + 'static> eframe::App for ControlWindow<S> {
     }
 }
 
-/// The control window's native viewport. craft-window decides between system and app-drawn
-/// decorations (override with `SERVICEFLOW_TITLEBAR=app|system`).
+/// The control window's frame decision. serviceFlow draws no title bar of its own, so it asks for the
+/// system's (`TitleBarPref::System`); craft-window's default would turn decorations off.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn control_frame() -> craft_window::policy::Decision {
+    use craft_window::policy::{Backend, TitleBarPref, decide_for};
+    decide_for(craft_window::Prefix::new("SERVICEFLOW"), Backend::from_env(), TitleBarPref::System)
+}
+
+/// The control window's native viewport, with the frame of [`control_frame`].
 pub fn control_viewport() -> egui::ViewportBuilder {
-    let choice = craft_window::Choice::probe(craft_window::Prefix::new("SERVICEFLOW"));
     let builder =
         egui::ViewportBuilder::default().with_title(tl!("serviceFlow")).with_inner_size([1200.0, 800.0]).with_min_inner_size([640.0, 400.0]);
-    craft_window::decorate(builder, choice.frame())
+    #[cfg(not(target_arch = "wasm32"))]
+    let builder = craft_window::policy::apply(builder, &control_frame().frame);
+    builder
 }

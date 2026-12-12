@@ -68,7 +68,14 @@ pub fn run<A: eframe::App + 'static>(make: impl FnOnce(&egui::Context, Monitors)
 
     let options = eframe::NativeOptions { viewport: crate::control_viewport(), ..Default::default() };
     let event_loop = EventLoop::<eframe::UserEvent>::with_user_event().build()?;
-    let inner = eframe::create_native("serviceFlow", options, Box::new(move |cc| Ok(Box::new(make(&cc.egui_ctx, shared)))), &event_loop);
+    // The Craft framework runtime hosts the app (ADR-0008; spike #33).
+    let create: eframe::AppCreator<'static> = Box::new(move |cc| {
+        let app = make(&cc.egui_ctx, shared);
+        let hosted = crate::framework::Hosted::install(&cc.egui_ctx, crate::framework::desktop_spec(), app)
+            .map_err(|error| format!("the Craft framework runtime could not be installed: {error:?}"))?;
+        Ok(Box::new(hosted) as Box<dyn eframe::App>)
+    });
+    let inner = eframe::create_native("serviceFlow", options, create, &event_loop);
     let mut app = WithMonitors { inner, monitors };
     event_loop.run_app(&mut app)?;
     Ok(())

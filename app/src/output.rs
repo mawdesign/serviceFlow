@@ -4,7 +4,6 @@
 //! The window plumbing (`show_window`) is deliberately thin; what is shown is decided by the
 //! engine's state and tested through it.
 
-use serviceflow_core::command::Command;
 use std::sync::Arc;
 
 use serviceflow_core::output::Logo;
@@ -181,14 +180,14 @@ fn shown_slide(slide: &Slide, chords: bool) -> Slide {
 ///
 /// The window cannot be exercised by the tests (it needs a display); it only paints the frame.
 ///
-/// Keys pressed in the window (a clicker may be focused there) are added to `commands`.
+/// Keys pressed in the window (a clicker may be focused there) are added to `live`.
 pub fn show_window(
     ctx: &egui::Context,
     monitor: Option<(usize, &MonitorInfo)>,
     frame: &mut OutputFrame,
     shortcuts: &mut crate::shortcuts::Shortcuts,
     state: &State,
-    commands: &mut Vec<Command>,
+    live: &mut Vec<crate::shortcuts::Live>,
 ) -> bool {
     let mut builder = egui::ViewportBuilder::default().with_title("serviceFlow output").with_inner_size([960.0, 540.0]);
     if let Some((index, _)) = monitor {
@@ -199,12 +198,14 @@ pub fn show_window(
         if ui.input(|i| i.viewport().close_requested()) {
             open = false;
         }
-        commands.extend(shortcuts.commands(ui.ctx()));
+        live.extend(shortcuts.commands(ui.ctx()));
         ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
             let rect = ui.max_rect();
             frame.paint(ui, rect, state);
         });
+        // Last in the window: the Escape and arrows the framework runtime took for it.
+        live.extend(shortcuts.window_commands(ui.ctx()));
     });
     open
 }
@@ -221,18 +222,26 @@ pub fn show_in_place<S: serviceflow_storage::Storage + 'static>(
     shortcuts: &mut crate::shortcuts::Shortcuts,
     driver: &mut serviceflow_runtime::Driver<S>,
 ) -> bool {
-    for command in shortcuts.commands(ui.ctx()) {
-        driver.send(command);
-    }
-    let state = driver.snapshot();
     let mut open = true;
+    let mut live = |actions: Vec<crate::shortcuts::Live>, driver: &mut serviceflow_runtime::Driver<S>| {
+        for action in actions {
+            match action {
+                crate::shortcuts::Live::Engine(command) => driver.send(command),
+                crate::shortcuts::Live::EndPresentation => open = false,
+                crate::shortcuts::Live::StartPresentation => {}
+            }
+        }
+    };
+    live(shortcuts.commands(ui.ctx()), driver);
+    let state = driver.snapshot();
+    let mut clicked_close = false;
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
         let rect = ui.max_rect();
         frame.paint(ui, rect, &state);
         if ui.input(|i| i.pointer.time_since_last_movement()) < POINTER_SHOWS {
             egui::Area::new(ui.scope_id().with("close output")).anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 12.0)).show(ui.ctx(), |ui| {
                 if ui.button(crate::tl!("Close output")).clicked() {
-                    open = false;
+                    clicked_close = true;
                 }
             });
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f32(POINTER_SHOWS));
@@ -240,10 +249,11 @@ pub fn show_in_place<S: serviceflow_storage::Storage + 'static>(
             ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         }
     });
+    live(shortcuts.window_commands(ui.ctx()), driver);
     for command in crate::fonts::substitution_commands() {
         driver.send(command);
     }
-    open
+    open && !clicked_close
 }
 
 #[cfg(test)]

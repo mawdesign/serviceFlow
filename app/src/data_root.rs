@@ -52,7 +52,7 @@ impl DesktopApp {
     pub fn new(ctx: &egui::Context, location: Location, override_root: Option<PathBuf>) -> Self {
         let (store, _report) = SettingsStore::<Prefs>::open(location);
         let ctx = ctx.clone();
-        let dialogs = Dialogs::new(Arc::new(move || ctx.request_repaint()));
+        let dialogs = Dialogs::new(craft_dialogs::Wake::new(move || ctx.request_repaint()));
         let mut app = Self { store: Rc::new(RefCell::new(store)), monitors: None, dialogs, window: None, data_root: None, problem: None };
         let remembered = app.store.borrow().get().library.data_root.clone();
         match override_root.or(remembered) {
@@ -168,7 +168,7 @@ impl DesktopApp {
                     }
                 }
                 (Then::PickDataRoot, Answer::Unavailable(why)) => self.problem = Some(RootProblem::NoDialog(why)),
-                (_, Answer::Cancelled | Answer::Message(_)) => {}
+                (_, Answer::Cancelled | Answer::Message(_) | Answer::Saved { .. }) => {}
             }
         }
         let tick = self.store.borrow_mut().tick(Instant::now());
