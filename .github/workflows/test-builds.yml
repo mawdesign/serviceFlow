@@ -1,0 +1,107 @@
+name: Test builds
+
+# Release binaries for trying the app on machines without a Rust toolchain. Run by hand from the
+# Actions tab on any branch (workflow_dispatch). GitHub only offers that button once this file is
+# on the default branch, so it also runs on pushes to phase-1, spike/** and ci/** branches.
+# Download the artifacts from the run page.
+
+on:
+  push:
+    branches: [phase-1, "spike/**", "ci/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: test-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+
+jobs:
+  windows:
+    name: Windows (x86_64, static CRT)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-builds
+      # The static CRT comes from .cargo/config.toml (target x86_64-pc-windows-msvc).
+      - name: Build release
+        run: cargo build --release --locked -p serviceflow --target x86_64-pc-windows-msvc
+      # TODO(#37): also build the video speed probe binary and add it to the zip.
+      - name: Start the exe (--version)
+        shell: pwsh
+        run: |
+          $out = & "target/x86_64-pc-windows-msvc/release/serviceflow.exe" --version
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0 -or "$out" -notmatch "^serviceflow ") { throw "serviceflow.exe --version failed ($LASTEXITCODE)" }
+      - name: Check the exe has no Visual C++ runtime dependency
+        shell: pwsh
+        run: |
+          $exe = "target/x86_64-pc-windows-msvc/release/serviceflow.exe"
+          $dumpbin = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "Hostx64\\x64" } | Select-Object -First 1
+          $deps = & $dumpbin.FullName /dependents $exe | Out-String
+          Write-Host $deps
+          if ($deps -match "(?i)vcruntime|msvcp|api-ms-win-crt") { throw "exe depends on the VC++ runtime" }
+      - name: Launch the window for a few seconds (informational)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $env:SERVICEFLOW_CONFIG_DIR = ""
+          $root = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/data-root" -Force
+          $p = Start-Process -FilePath "target/x86_64-pc-windows-msvc/release/serviceflow.exe" -ArgumentList "`"$($root.FullName)`"" -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "serviceflow.exe exited early with code $($p.ExitCode)" }
+          Write-Host "still running after 10 s"
+          Stop-Process -Id $p.Id -Force
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path target/x86_64-pc-windows-msvc/release/serviceflow.exe -DestinationPath serviceflow-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serviceflow-windows
+          path: serviceflow-windows.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Apple silicon and Intel)
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-builds
+      - name: Build both architectures
+        run: cargo build --release --locked -p serviceflow --target aarch64-apple-darwin --target x86_64-apple-darwin
+      # TODO(#37): also build the video speed probe binary and add it to the zip.
+      - name: Combine with lipo
+        run: |
+          mkdir -p out
+          lipo -create -output out/serviceflow \
+            target/aarch64-apple-darwin/release/serviceflow \
+            target/x86_64-apple-darwin/release/serviceflow
+          lipo -info out/serviceflow
+      - name: Start the binary (--version)
+        run: out/serviceflow --version
+      - name: Zip (unsigned)
+        run: ditto -c -k out/serviceflow serviceflow-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serviceflow-macos
+          path: serviceflow-macos.zip
+          if-no-files-found: error
